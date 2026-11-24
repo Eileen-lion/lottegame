@@ -43,17 +43,37 @@
 .game[data-phase="intro"] .scene-art{background-image:url('assets/arrival.png');background-size:400% 100%;background-position:16.6667% center;filter:none}
 
 /* Arrival: original artwork and controls occupy separate layout rows. */
-.game:is([data-phase="intro"],[data-phase="market"],[data-phase="entrance"]) .scene-art{background:radial-gradient(ellipse at 50% 30%,#20304e,#0d1429 75%);animation:none;transform:none;filter:none}
-.game:is([data-phase="intro"],[data-phase="market"],[data-phase="entrance"]) .scene-shade{background:none}
-.game:is([data-phase="intro"],[data-phase="market"],[data-phase="entrance"]) .content{padding:8px 16px 14px;gap:18px}
+.game:is([data-phase="intro"],[data-phase="market"],[data-phase="busRide"],[data-phase="entrance"]) .scene-art{background:radial-gradient(ellipse at 50% 30%,#20304e,#0d1429 75%);animation:none;transform:none;filter:none}
+.game:is([data-phase="intro"],[data-phase="market"],[data-phase="busRide"],[data-phase="entrance"]) .scene-shade{background:none}
+.game:is([data-phase="intro"],[data-phase="market"],[data-phase="busRide"],[data-phase="entrance"]) .content{padding:8px 16px 14px;gap:18px}
 .arrival-picture{display:block;flex:1 1 0;width:100%;height:0;min-height:0;overflow:hidden;image-rendering:pixelated}
 .arrival-caption{flex:0 0 auto;margin:0;padding:0 9px;text-align:center}
 .arrival-caption .hotel-dots{margin:0 0 14px}.arrival-caption .eyebrow{font-size:9px;margin:0 0 9px;letter-spacing:1.4px}
 .arrival-caption h2{font:20px/1.5 var(--serif);margin:0 0 10px;word-break:keep-all}
 .arrival-caption p{font-size:11px;line-height:1.8;margin:0 0 16px;color:#c9c4cb}.arrival-caption button{margin:0;min-height:54px}.arrival-caption .hint{margin-top:10px}
-@media(max-height:740px){.game:is([data-phase="intro"],[data-phase="market"],[data-phase="entrance"]) .content{gap:10px;padding-top:0}.arrival-caption h2{font-size:18px;margin-bottom:7px}.arrival-caption p{margin-bottom:12px}.arrival-caption .hotel-dots{margin-bottom:9px}.arrival-caption .eyebrow{margin-bottom:7px}}
+@media(max-height:740px){.game:is([data-phase="intro"],[data-phase="market"],[data-phase="busRide"],[data-phase="entrance"]) .content{gap:10px;padding-top:0}.arrival-caption h2{font-size:18px;margin-bottom:7px}.arrival-caption p{margin-bottom:12px}.arrival-caption .hotel-dots{margin-bottom:9px}.arrival-caption .eyebrow{margin-bottom:7px}}
 
 #dance-canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;image-rendering:pixelated;margin:8px auto 12px}.game[data-phase="dancing"] .card{padding-left:10px;padding-right:10px}.game[data-phase="dancing"] .dance-cue{min-height:24px;font-size:14px;color:var(--gold)}
 
 /* Milestones share the exact same 1–123 scale as the progress fill. */
 .milestones{position:relative;display:block;height:17px;margin-top:9px}.milestones [data-stop]{position:absolute;left:var(--stop);transform:translateX(-50%);white-space:nowrap}.milestones [data-stop="1"]{transform:none}.milestones [data-stop="123"]{transform:translateX(-100%)}.tap-button{font-size:14px}.game[data-phase="climb"] .climb-instruction{font-size:11px!important}
+
+.market-picture{object-fit:contain;object-position:center;border-radius:8px}
+/* Away-from-game rescue: the entire image is a keyboard-accessible hit target. */
+.game:is([data-phase="freezeChoice"],[data-phase="iceBreak"],[data-phase="thaw"],[data-phase="awaySnowman"]) .content{bottom:34px;justify-content:center}
+.game:is([data-phase="freezeChoice"],[data-phase="iceBreak"],[data-phase="thaw"],[data-phase="awaySnowman"]) #character{display:none}
+.frozen-art{display:block;width:auto;max-width:100%;height:clamp(150px,29svh,260px);object-fit:contain;margin:0 auto 12px;image-rendering:pixelated}
+.ice-card{background:#101f35f5;border-color:#a0eaff77}
+.ice-target{position:relative;display:block;width:100%;background:#18334b;border:1px solid #99eaff66;border-radius:12px;padding:10px;margin:12px 0;overflow:hidden;touch-action:manipulation}
+.ice-target .frozen-art{margin-bottom:0;pointer-events:none}
+.candy-hammer{position:absolute;width:82px;height:140px;object-fit:contain;right:5%;top:30%;transform:rotate(30deg);transform-origin:50% 90%;image-rendering:pixelated;pointer-events:none}
+.ice-target.struck .candy-hammer{animation:candy-strike .26s steps(4)}
+.ice-target.struck .frozen-art{animation:ice-jolt .25s steps(4)}
+.ice-cracks{position:absolute;inset:15% 30%;pointer-events:none;opacity:0;background:#e3ffff;clip-path:polygon(35% 0,40% 23%,20% 40%,55% 60%,40% 85%,60% 100%,47% 83%,62% 58%,28% 39%,48% 24%)}
+.ice-target[data-hits="1"] .ice-cracks{opacity:.35}.ice-target[data-hits="2"] .ice-cracks{opacity:.6}.ice-target[data-hits="3"] .ice-cracks{opacity:.85;transform:scaleX(1.2)}.ice-target[data-hits="4"] .ice-cracks{opacity:1;transform:scaleX(1.6)}
+.ice-shatter{position:relative}.ice-shatter i{position:absolute;left:50%;top:40%;width:14px;height:20px;background:#b0f6ff;clip-path:polygon(0 0,100% 20%,65% 100%);animation:ice-shard 1s ease-out both;--angle:calc(var(--i) * 36deg)}
+@keyframes candy-strike{50%{transform:translateX(-55px) rotate(-35deg)}}
+@keyframes ice-jolt{25%,75%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
+@keyframes ice-shard{from{opacity:1;transform:rotate(var(--angle)) translateY(0)}to{opacity:0;transform:rotate(var(--angle)) translateY(140px) rotate(120deg)}}
+
+.hud .wordmark{margin-right:auto}.hud{gap:8px}.music-button{flex-shrink:0;font-size:18px}

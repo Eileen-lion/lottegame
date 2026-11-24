@@ -1,23 +1,33 @@
+import {createMusic} from './music.mjs';
 import {startDance} from './dance.mjs';
 import {createClimber} from './climb.mjs';
 import {createEventGate} from './interaction.mjs';
 import {initialState,step,restore,landing,STOPS,EVENT_TIME} from './game.mjs';
 const $=s=>document.querySelector(s);const game=$('#game'),content=$('#content'),art=$('#scene-art'),character=$('#character');
+const music=createMusic(new Audio('assets/christmas-bgm.wav'),{
+ read:()=>localStorage.getItem('lotte-bgm-muted'),write:value=>localStorage.setItem('lotte-bgm-muted',value),
+ onChange:({muted,playing})=>{const b=$('#music-button');b.textContent=muted?'♪ ×':'♪';b.setAttribute('aria-pressed',String(playing));b.setAttribute('aria-label',playing?'배경음악 끄기':'배경음악 켜기');b.title=playing?'배경음악 끄기':'배경음악 켜기';}
+});
+$('#music-button').onclick=()=>music.toggle();
+content.addEventListener('click',e=>{if(e.target.closest('button'))music.start();});
 const KEY='lotte-wish-tower-v1';let state;try{state=restore(localStorage.getItem(KEY));}catch{state=initialState();}
 let stopDance=()=>{};
 let timers=[],tick,particles=[],lastBurst=0,lastSnow=0;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gate=createEventGate();let pressStarted=-Infinity,climbing=false,queuedClimbs=0;const climber=createClimber($('#climb-canvas'),{reduced});
 const previewMode=new URLSearchParams(location.search).get('preview');
-const isolatedPreview=['climb','start','dance'].includes(previewMode);
+const isolatedPreview=['climb','start','dance','frozen'].includes(previewMode);
+if(previewMode==='frozen')state={...initialState(),phase:'freezeChoice',taps:50,iceHits:0};
 if(previewMode==='start')state=initialState();
-if(previewMode==='dance')state={...initialState(),phase:'dancing',taps:102,speed:5};
-if(previewMode==='climb'){const f=Math.max(1,Math.min(122,Number(new URLSearchParams(location.search).get('floor'))||0));state={...initialState(),phase:'climb',taps:f,speed:1+[22,40,60,83,102].filter(n=>n<=f).length};}
+if(previewMode==='dance')state={...initialState(),phase:'dancing',taps:102,speed:1};
+if(previewMode==='climb'){const f=Math.max(1,Math.min(122,Number(new URLSearchParams(location.search).get('floor'))||0));state={...initialState(),phase:'climb',taps:f,speed:1};}
+state=step(state,{type:'RETURN',now:Date.now()});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(label,action,kind='primary')=>`<button class="${kind}" data-action="${action}">${label}</button>`;
 const tokenPill=()=>state.token?'<span class="token-pill">☀ ✦ <span>함께한 온기</span></span>':'';
 function card(inner){return `<section class="card">${inner}</section>`;}
 function eyebrow(s){return `<p class="eyebrow">${s}</p>`;}
-function arrivalPicture(entrance=false){return `<svg class="arrival-picture" viewBox="${entrance?900:20} 0 855 887" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${entrance?'롯데월드타워 입구 앞에 도착한 캐릭터':'크리스마스마켓 월드광장을 걸어가는 캐릭터'}"><image href="assets/arrival.png" width="1774" height="887" /></svg>`;}
+function arrivalPicture(panel=0){const x=panel%2*627,y=Math.floor(panel/2)*627;return `<svg class="arrival-picture" viewBox="${x} ${y} 627 627" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${['영국풍 거리에서 버스를 기다리는 캐릭터','빨간 버스에 탑승하는 캐릭터','롯데월드타워로 달리는 버스','버스에서 내려 롯데월드타워 앞에 도착한 캐릭터'][panel]}"><image href="assets/bus-journey.png" width="1254" height="1254" /></svg>`;}
+
 function foodSVG(type){return `<img class="product-art ${type}" src="assets/${type==='cocoa'?'ghana':type}-pixel.png" alt="${{pepero:'롯데 빼빼로',cocoa:'Ghana 가나 마일드 핫초코',burger:'롯데리아 불고기버거'}[type]}">`;}
 const hyva=()=>'<span class="hyva-sprite" role="img" aria-label="휘바휘바 아저씨"></span>';
 const gum=()=>'<span class="gum-sprite" role="img" aria-label="롯데 자일리톨"></span>';
@@ -27,27 +37,39 @@ const sprites=['......rrrrrr....','.....rrrrrrrr...','.....rrrrrrrrw..','....www
 character.innerHTML=`<svg class="pixel-santa" viewBox="0 0 16 19" aria-hidden="true" shape-rendering="crispEdges">${sprites.map((row,y)=>Array.from(row).map((c,x)=>c==='.'?'':`<rect x="${x}" y="${y}" width="1" height="1" fill="${palette[c]}"/>`).join('')).join('')}</svg><div class="step-platform"></div>`;
 function persist(){if(isolatedPreview)return;try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}}
 function dispatch(event){
+ if(event.type==='TAP'&&(document.hidden||state.awayAt!=null))return;
  if(event.type==='TAP'&&state.phase==='climb'){
   if(climbing||climber.busy()){queuedClimbs=Math.min(queuedClimbs+1,123);climber.boost();return;}
   climbing=true;
   climber.jumpTo(landing(state),()=>{state=step(state,event);persist();climbing=false;if(state.phase==='climb'){updateClimb();if(queuedClimbs>0){queuedClimbs--;dispatch({type:'TAP'});}}else{queuedClimbs=0;render();}});return;
  }
+ if(event.type==='ICE_HIT'&&state.phase==='iceBreak'){
+  state=step(state,event);persist();
+  if(state.phase==='thaw'){render();return;}
+  const target=content.querySelector('.ice-target');target.dataset.hits=state.iceHits;
+  $('#ice-count').textContent=`${state.iceHits} / 5회 · ${5-state.iceHits}번 더 두드려주세요`;
+  target.classList.remove('struck');void target.offsetWidth;target.classList.add('struck');return;
+ }
  const old=state;state=step(state,event);if(old===state)return;persist();render();
 }
 function clearTimers(){stopDance();stopDance=()=>{};timers.forEach(clearTimeout);timers=[];clearInterval(tick);}
 function later(type,ms){timers.push(setTimeout(()=>dispatch({type}),ms));}
-function updateClimb(){const progress=content.querySelector('.progress');if(progress)progress.setAttribute('aria-valuenow',Math.max(1,state.taps));$('#status').textContent=`${Math.max(1,state.taps)}층. 등반 속도 ${state.speed}배.`;const button=content.querySelector('[data-action="TAP"]');if(button)button.innerHTML=`<span class="step-icon">↟</span> 연타해서 벽 오르기 · ×${state.speed}`;const instruction=content.querySelector('.climb-instruction');if(instruction)instruction.textContent=`등반 속도 ×${state.speed} · 연타할수록 힘차게 올라가요`; const f=$('#floor-number');if(f)f.innerHTML=`${state.taps||'1'}<small>${state.taps?'F':'층 입구'}</small>`;const p=$('#progress-fill');if(p)p.style.width=`${(Math.max(1,state.taps)-1)/122*100}%`;$('#steps-count').textContent=`${Math.max(1,state.taps)} / 123층`;const next=Object.keys(STOPS).map(Number).find(x=>x>state.taps)||123;$('#next-stop').textContent=next===123?'다음 목적지 · 정상':`다음 쉼터 · ${next}층`;game.style.setProperty('--ascent',`${(Math.max(1,state.taps)-1)/122*100}%`);document.querySelectorAll('[data-stop]').forEach(el=>el.classList.toggle('done',state.taps>=Number(el.dataset.stop)));}
+function updateClimb(){const progress=content.querySelector('.progress');if(progress)progress.setAttribute('aria-valuenow',Math.max(1,state.taps));$('#status').textContent=`${Math.max(1,state.taps)}층. 한 번에 한 층씩 올라갑니다.`;const button=content.querySelector('[data-action="TAP"]');if(button)button.innerHTML=`<span class="step-icon">↟</span> 한 층 올라가기`;const instruction=content.querySelector('.climb-instruction');if(instruction)instruction.textContent=`한 번 누르면 한 층씩 · 쉼터에서 잠깐 쉬어가요`; const f=$('#floor-number');if(f)f.innerHTML=`${state.taps||'1'}<small>${state.taps?'F':'층 입구'}</small>`;const p=$('#progress-fill');if(p)p.style.width=`${(Math.max(1,state.taps)-1)/122*100}%`;$('#steps-count').textContent=`${Math.max(1,state.taps)} / 123층`;const next=Object.keys(STOPS).map(Number).find(x=>x>state.taps)||123;$('#next-stop').textContent=next===123?'다음 목적지 · 정상':`다음 쉼터 · ${next}층`;game.style.setProperty('--ascent',`${(Math.max(1,state.taps)-1)/122*100}%`);document.querySelectorAll('[data-stop]').forEach(el=>el.classList.toggle('done',state.taps>=Number(el.dataset.stop)));}
 function render(){
- clearTimers();queuedClimbs=0;climbing=false;gate.enter(performance.now());pressStarted=-Infinity;game.dataset.phase=state.phase;game.classList.toggle('event-screen',!['intro','market','entrance','climb','hotel','wait','fireworks','outdoor','storm'].includes(state.phase));if(state.phase==='climb')climber.show(state.taps);else climber.hide();particles=[];content.classList.remove('enter');void content.offsetWidth;content.classList.add('enter');
+ clearTimers();queuedClimbs=0;climbing=false;gate.enter(performance.now());pressStarted=-Infinity;game.dataset.phase=state.phase;game.classList.toggle('event-screen',!['intro','market','busRide','entrance','climb','hotel','wait','fireworks','outdoor','storm'].includes(state.phase));if(state.phase==='climb')climber.show(state.taps);else climber.hide();particles=[];content.classList.remove('enter');void content.offsetWidth;content.classList.add('enter');
  const wish=esc(state.wish);let html='';
  switch(state.phase){
- case 'intro':html=`${arrivalPicture()}<div class="arrival-caption intro-caption">${eyebrow('LOTTE WORLD TOWER · 2027')}<h2>소망이 닿는 밤</h2><p>반짝이는 월드광장을 지나<br>당신만의 새해를 만나러 가요.</p>${btn('새해를 향해 올라가기 <span class="arrow">↗</span>','START')}<div class="hint">한 손으로 즐기는 123층 소망 여행</div></div>`;break;
- case 'market':case 'entrance':{const market=state.phase==='market';html=`${arrivalPicture(!market)}<div class="arrival-caption"><div class="hotel-dots" aria-label="입장 ${market?'1':'2'}단계"><i class="${market?'active':''}"></i><i class="${market?'':'active'}"></i></div>${eyebrow(market?'01 · WORLD PLAZA':'02 · LOTTE WORLD TOWER')}<h2>${market?'반짝이는 크리스마스마켓을 지나':'소망을 향한 등반을 시작해요'}</h2><p>${market?'월드광장을 걸어 타워 앞으로 이동해요.':'롯데월드타워 1층에 도착했어요.'}</p>${btn(market?'타워 앞으로 걸어가기 →':'1층에서 출발하기 ↟',market?'TO_TOWER':'ENTER_TOWER')}</div>`;break;}
- case 'powerup':html=card(`${eyebrow(`${state.taps}F · ENERGY UP`)}<div class="power-number">×${state.speed}</div><h2>먹고 나니 힘이 생겼어요!</h2><p>등반 속도가 ${state.speed}배가 되었어요.<br>다음 이벤트 층에서는 정확히 멈출게요.</p>${btn(`${state.speed}배 속도로 벽 오르기`,'POWER_CONTINUE')}`);break;
+ case 'freezeChoice':html=`<section class="card ice-card" role="dialog" aria-modal="true" aria-labelledby="ice-title">${eyebrow(`${state.taps}F · 로이에게 온기가 필요해요`)}<img class="frozen-art" src="assets/roy-frozen.png" alt="커다란 얼음 속에 꽁꽁 언 로이의 뒷모습"><h2 id="ice-title">로이가 꽁꽁 얼었어요!</h2><p>곧 미끄러질 것 같아요.<br>함께 고드름을 깨고 다시 시작할까요?</p>${btn('Yes · 함께 얼음을 깰래요','ICE_YES')}${btn('No · 그만할래요','ICE_NO','secondary')}</section>`;break;
+ case 'iceBreak':html=`<section class="card ice-card">${eyebrow('사탕으로 로이를 구해주세요')}<h2>얼음을 5번 두드려주세요!</h2><button class="ice-target" data-action="ICE_HIT" aria-label="사탕으로 얼음 두드리기"><img class="frozen-art" src="assets/roy-frozen.png" alt="얼음에 갇힌 로이"><img class="candy-hammer" src="assets/rescue-candy.png" alt="초록 소용돌이 막대사탕"><span class="ice-cracks" aria-hidden="true"></span></button><p id="ice-count" role="status" aria-live="polite">${state.iceHits} / 5회 · 로이를 터치하세요</p></section>`;break;
+ case 'thaw':html=card(`${eyebrow('다시 함께 올라가요')}<div class="ice-shatter"><img class="frozen-art" src="assets/climb-left.png" alt="얼음에서 풀려난 로이">${Array.from({length:10},(_,i)=>`<i style="--i:${i}" aria-hidden="true"></i>`).join('')}</div><h2>얼음이 깨졌어요!</h2><p>고마워요! ${state.taps}층에서 계속 올라가요.</p>`);later('THAW_DONE',1300);break;
+ case 'awaySnowman':html=card(`${eyebrow('눈 내리는 롯데월드타워')}<img class="frozen-art" src="assets/roy-snowman.png" alt="산타 모자를 쓴 눈사람이 된 로이"><h2>로이는 롯데타워의<br>눈사람이 되었어요.</h2><p>이번 등반은 여기서 끝났어요.<br>다시 시작하면 처음부터 함께할 수 있어요.</p>${btn('다시 시작하기','ICE_RESTART')}`);break;
+ case 'intro':html=`${arrivalPicture()}<div class="arrival-caption intro-caption">${eyebrow('LOTTE WORLD TOWER · 2027')}<h2>소망이 닿는 밤</h2><p>반짝이는 거리에서 버스를 타고<br>소망이 기다리는 타워로 떠나요.</p>${btn('버스 타고 출발하기 <span class="arrow">→</span>','START')}<div class="hint">한 손으로 즐기는 123층 소망 여행</div></div>`;break;
+ case 'market':case 'busRide':case 'entrance':{const panel={market:1,busRide:2,entrance:3}[state.phase];const titles=['','버스에 올라타요','롯데월드타워로 출발!','롯데월드타워에 도착했어요'];const descriptions=['','따뜻한 버스가 새해 소망 여행을 시작합니다.','창밖의 겨울 야경을 지나 타워로 향해요.','버스에서 내려 타워 입구 앞에 섰어요.'];html=`${arrivalPicture(panel)}<div class="arrival-caption"><div class="hotel-dots" aria-label="여행 ${panel+1}단계">${[0,1,2,3].map(i=>`<i class="${i===panel?'active':''}"></i>`).join('')}</div><h2>${titles[panel]}</h2><p>${descriptions[panel]}</p>${btn(panel===1?'출발하기 →':panel===2?'타워 앞에 도착하기 →':'1층에서 출발하기 ↟',panel===1?'TO_TOWER':panel===2?'ARRIVE':'ENTER_TOWER')}</div>`;if(panel===1)later('TO_TOWER',3200);if(panel===2)later('ARRIVE',4800);break;}
+ case 'powerup':html=card(`${eyebrow(`${state.taps}F · READY TO CLIMB`)}<h2>먹고 나니 힘이 생겼어요!</h2><p>한 층씩 다시 힘차게 올라가 볼까요?<br>다음 이벤트 층에서는 정확히 멈출게요.</p>${btn(`한 층씩 등반 계속하기`,'POWER_CONTINUE')}`);break;
  case 'xylitol':html=card(`${eyebrow('102F · THE LAST DOOR')}<div class="hyva-welcome">${hyva()}${gum()}</div><h2>자일리톨로 상쾌하게!</h2><p>마지막 문 앞에서<br>휘바휘바 아저씨를 만났어요.</p>${btn('자일리톨 먹기','EAT_GUM')}`);break;
  case 'danceChoice':case 'danceInsist':html=card(`${eyebrow('휘바휘바!')}<div class="hyva-welcome">${hyva()}</div><h2>휘바휘바 춤을 추셔야<br>마지막 문이 열립니다.</h2><p>춤을 추시겠습니까?</p>${state.phase==='danceChoice'?btn('네, 함께 춤출래요','DANCE')+btn('아니요?','DANCE_NO','secondary'):btn('그래도 추셔야 합니다','DANCE')}`);break;
  case 'dancing':html=card(`${eyebrow('102F · 휘바휘바')}<h2>휘바휘바!</h2><canvas id="dance-canvas" role="img" aria-label="정면을 보는 주인공과 휘바휘바 아저씨가 엉덩이를 좌우로 네 번 실룩이고 함께 도는 춤"></canvas><p class="dance-cue" id="dance-cue">춤을 준비하고 있어요…</p><p>함께 춤추면 마지막 문이 열려요.</p>`);break;
- case 'gateOpen':html=card(`${eyebrow('THE LAST DOOR IS OPEN')}<div class="open-door">✧</div><h2>마지막 문이 열렸어요!</h2><p>휘바휘바! 이제 한 번에 6계단씩.<br>소망이 기다리는 123층으로 가요.</p>${btn('열린 문을 지나 올라가기','GATE_CONTINUE')}`);break;
+ case 'gateOpen':html=card(`${eyebrow('THE LAST DOOR IS OPEN')}<div class="open-door">✧</div><h2>마지막 문이 열렸어요!</h2><p>휘바휘바! 이제 한 층씩 정상을 향해.<br>소망이 기다리는 123층으로 가요.</p>${btn('열린 문을 지나 올라가기','GATE_CONTINUE')}`);break;
  case 'climb':html=`<div class="floor-strip"><div id="floor-number" class="floor-number"></div>${tokenPill()}</div><div class="progress" role="progressbar" aria-valuemin="1" aria-valuemax="123" aria-label="123층까지의 진행 상황"><span id="progress-fill"></span></div><div class="milestones">${[1,...Object.keys(STOPS).map(Number),123].map(f=>`<span data-stop="${f}" style="--stop:${(f-1)/122*100}%">${f}F</span>`).join('')}</div><div class="climb-bottom"><p class="climb-instruction">양손으로 벽을 붙잡고 힘차게 올라가요</p>${btn('<span class="step-icon">↟</span> 한 층 올라가기','TAP','primary tap-button')}<div class="climb-stats"><span id="next-stop"></span><b id="steps-count"></b></div></div>`;break;
  case 'rest':{const type=STOPS[state.taps];const food={pepero:['빼빼로','달콤한 한 입으로<br>다음 발걸음에 힘을 더해요.'],cocoa:['가나 핫초코','따뜻한 초콜릿 한 모금.<br>꽁꽁 언 마음까지 사르르 녹아요.'],burger:['롯데리아 불고기버거','든든하게 채우고 나면<br>더 높이 올라갈 수 있을 거예요.']}[type];html=`<div class="floor-strip"><div class="floor-number">${state.taps}<small>F</small></div>${tokenPill()}</div>${card(`${eyebrow('A LITTLE BREAK')}<div class="food-icon product-display">${foodSVG(type)}</div><h2>${food[0]}와<br>잠깐 쉬어가요</h2><p>${food[1]}</p>${btn(type==='cocoa'?'따뜻하게 마시고 출발':'맛있게 먹고 출발','REST_DONE')}`)}<p class="rest-info">${state.taps}층 · 안전 구역에서 쉬어가는 시간</p>`;break;}
  case 'cider':html=card(`${eyebrow('83F · A SMALL CHOICE')}<div class="food-icon product-display"><img class="product-art cider" src="assets/cider-pixel.png" alt="칠성사이다 픽셀 캔"></div><h2>칠성사이다를 햇님과<br>나눠드시겠습니까?</h2><p>시원한 한 모금이<br>특별한 만남의 시작이 될지도 몰라요.</p>${btn('네, 함께 마실래요','SHARE')}${btn('아니요, 혼자 마실래요','SOLO','secondary')}`);break;
@@ -66,6 +88,8 @@ function render(){
  case 'fireworks':html=`<div class="wait-header"><span class="wait-label">HAPPY NEW YEAR · 2027</span>${tokenPill()}</div><div class="wait-bottom">${eyebrow('MAY YOUR WISH COME TRUE')}<h2 class="wish-display">${wish}</h2><p>롯데가 나의 새해 소망을 함께 응원합니다.<br>함께 나눈 따뜻함으로, 새해 복 많이 받으세요.</p>${btn(state.coupon?'추억을 남길 쿠폰 보기':'사진 출력 쿠폰 받기','SHOW_COUPON')}${btn('객실에서 더 머무르기','WAIT_AGAIN','text-button')}</div>`;game.style.setProperty('--hotel-pos','100%');break;
  }
  content.innerHTML=html;
+ if(state.phase==='freezeChoice')content.querySelector('[data-action="ICE_YES"]').focus();
+ if(state.phase==='iceBreak'){content.querySelector('.ice-target').dataset.hits=state.iceHits;content.querySelector('.ice-target').focus();}
  if(state.phase==='dancing')stopDance=startDance($('#dance-canvas'),$('#dance-cue'),{reduced,onEnd:()=>dispatch({type:'DANCE_END'})});
  if(game.classList.contains('event-screen')){
   const buttons=[...content.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
@@ -93,5 +117,20 @@ function animate(time){requestAnimationFrame(animate);if(time-lastTime<(reduced?
  particles=particles.filter(p=>p.life>0&&p.y<h+10);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.type==='spark'){p.life-=.012*dt;p.vy+=.015*dt;ctx.fillStyle=p.color;ctx.globalAlpha=Math.max(p.life,0);ctx.fillRect(Math.round(p.x),Math.round(p.y),3,3);}else{ctx.fillStyle='#f3f5ff';ctx.globalAlpha=heavy?.85:.65;ctx.fillRect(Math.round(p.x),Math.round(p.y),p.size,p.size);}}ctx.globalAlpha=1;
  if(fireworks&&state.wish){const lines=[];let line='';ctx.font=`500 ${Math.min(w/15,27)}px Galmuri14,monospace`;for(const c of Array.from(state.wish)){if(ctx.measureText(line+c).width>w*.76&&line){lines.push(line);line=c;}else line+=c;}if(line)lines.push(line);ctx.textAlign='center';ctx.fillStyle='#fff0b2';ctx.shadowColor='#ffbd68';ctx.shadowBlur=18;lines.forEach((l,i)=>ctx.fillText(l,w/2,h*.30+i*36));ctx.shadowBlur=0;}
 }
-render();requestAnimationFrame(animate);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.phase==='wait')updateClock();});
+persist();render();requestAnimationFrame(animate);
+function leaveGame(){
+ music.suspend();
+ if(state.phase!=='climb'||state.taps>=123||state.awayAt!=null)return;
+ queuedClimbs=0;climbing=false;climber.hide();state=step(state,{type:'LEAVE',now:Date.now()});persist();
+}
+function returnGame(){
+ if(document.hidden)return;
+ music.resume();
+ if(state.awayAt!=null){state=step(state,{type:'RETURN',now:Date.now()});persist();render();}
+ if(state.phase==='wait')updateClock();
+}
+document.addEventListener('visibilitychange',()=>document.hidden?leaveGame():returnGame());
+window.addEventListener('blur',leaveGame);
+window.addEventListener('focus',returnGame);
+window.addEventListener('pagehide',leaveGame);
+window.addEventListener('pageshow',returnGame);

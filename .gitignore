@@ -9,3 +9,6 @@ node_modules/
 # Local design drafts and review screenshots
 design-review/
 .vercel/
+
+# Local source recordings, audio experiments and intermediate conversion files
+output/audio/
