@@ -26,7 +26,7 @@ const btn=(label,action,kind='primary')=>`<button class="${kind}" data-action="$
 const tokenPill=()=>state.token?'<span class="token-pill">☀ ✦ <span>함께한 온기</span></span>':'';
 function card(inner){return `<section class="card">${inner}</section>`;}
 function eyebrow(s){return `<p class="eyebrow">${s}</p>`;}
-function arrivalPicture(panel=0){const x=panel%2*627,y=Math.floor(panel/2)*627;return `<svg class="arrival-picture" viewBox="${x} ${y} 627 627" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${['영국풍 거리에서 버스를 기다리는 캐릭터','빨간 버스에 탑승하는 캐릭터','롯데월드타워로 달리는 버스','버스에서 내려 롯데월드타워 앞에 도착한 캐릭터'][panel]}"><image href="assets/bus-journey.png" width="1254" height="1254" /></svg>`;}
+function arrivalPicture(panel=0){const x=panel%2*627,y=Math.floor(panel/2)*627;return `<svg class="arrival-picture" viewBox="${x} ${y} 627 627" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${['영국풍 거리에서 버스를 기다리는 캐릭터','빨간 버스에 탑승하는 캐릭터','롯데월드타워로 달리는 버스','버스에서 내려 롯데월드타워 앞에 도착한 캐릭터'][panel]}"><defs><clipPath id="arrival-panel-${panel}" clipPathUnits="userSpaceOnUse"><rect x="${x}" y="${y}" width="627" height="627" /></clipPath></defs><g clip-path="url(#arrival-panel-${panel})"><image href="assets/bus-journey.png" width="1254" height="1254" /></g></svg>`;}
 
 function foodSVG(type){return `<img class="product-art ${type}" src="assets/${type==='cocoa'?'ghana':type}-pixel.png" alt="${{pepero:'롯데 빼빼로',cocoa:'Ghana 가나 마일드 핫초코',burger:'롯데리아 불고기버거'}[type]}">`;}
 const hyva=()=>'<span class="hyva-sprite" role="img" aria-label="휘바휘바 아저씨"></span>';
